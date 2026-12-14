@@ -136,9 +136,9 @@ const ComboBulkPanel = ({ payments, dateRange, loading }) => {
       <div>
         <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">Combos</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-          <StatCard loading={isLoading} icon={<ShoppingBag size={14} />} label="Vendido (combos)" value={fmtCRC(comboTotal)} sub={periodLabel} accent="text-violet-600" bg="bg-violet-50" iconColor="text-violet-600" />
-          <StatCard loading={isLoading} icon={<Hash size={14} />} label="Pedidos de combo" value={comboOrderCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
-          <StatCard loading={isLoading} icon={<TrendingUp size={14} />} label="Precio promedio" value={fmtCRC(comboAvg)} sub="por pedido" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
+          <StatCard loading={isLoading} icon={<ShoppingBag size={14} />} label="Vendido (combos)" value={fmtCRC(comboTotal)} sub={periodLabel} accent="text-violet-600" bg="bg-violet-50" iconColor="text-violet-600" info="Pagos de combo con estado Pagado, por fecha de pago." />
+          <StatCard loading={isLoading} icon={<Hash size={14} />} label="Pedidos de combo" value={comboOrderCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" info="Pedidos de combo por fecha de entrega (no de pago), sin importar su estado." />
+          <StatCard loading={isLoading} icon={<TrendingUp size={14} />} label="Precio promedio" value={fmtCRC(comboAvg)} sub="por pedido" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" info="Precio de los pedidos del período entre la cantidad de pedidos — ambos por fecha de entrega." />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -183,9 +183,9 @@ const ComboBulkPanel = ({ payments, dateRange, loading }) => {
       <div>
         <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">Ventas Masivas</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-          <StatCard loading={isLoading} icon={<Boxes size={14} />} label="Vendido (ventas masivas)" value={fmtCRC(bulkTotal)} sub={periodLabel} accent="text-teal-600" bg="bg-teal-50" iconColor="text-teal-600" />
-          <StatCard loading={isLoading} icon={<Hash size={14} />} label="Lotes cocinados" value={bulkBatchCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
-          <StatCard loading={isLoading} icon={<Percent size={14} />} label="Aprovechamiento" value={`${utilizationPct}%`} sub="vendido / cocinado" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
+          <StatCard loading={isLoading} icon={<Boxes size={14} />} label="Vendido (ventas masivas)" value={fmtCRC(bulkTotal)} sub={periodLabel} accent="text-teal-600" bg="bg-teal-50" iconColor="text-teal-600" info="Pagos de venta masiva con estado Pagado, por fecha de pago." />
+          <StatCard loading={isLoading} icon={<Hash size={14} />} label="Lotes cocinados" value={bulkBatchCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" info="Cantidad de lotes de producción con fecha de cocción en el período." />
+          <StatCard loading={isLoading} icon={<Percent size={14} />} label="Aprovechamiento" value={`${utilizationPct}%`} sub="vendido / cocinado" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" info="Porcentaje de las unidades cocinadas que efectivamente se vendieron (no de dinero)." />
         </div>
 
         <ChartCard title="Ingresos de ventas masivas por plato" loading={isLoading}>

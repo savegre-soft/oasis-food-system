@@ -101,8 +101,8 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard loading={loading} icon={<TrendingUp size={14} />}  label="Total Ingresos"         value={fmtCRC(totalIngresos)} sub={periodLabel}                    accent="text-emerald-600"                          bg="bg-emerald-50"                         iconColor="text-emerald-600" />
-        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Total Gastos"           value={fmtCRC(totalGastos)}   sub="Operativos + Personal"           accent="text-orange-500"                           bg="bg-orange-50"                          iconColor="text-orange-500" />
+        <StatCard loading={loading} icon={<TrendingUp size={14} />}  label="Total Ingresos"         value={fmtCRC(totalIngresos)} sub={periodLabel}                    accent="text-emerald-600"                          bg="bg-emerald-50"                         iconColor="text-emerald-600" info="Solo pagos con estado Pagado (igual que la pestaña Ingresos). No incluye pendientes ni cancelados." />
+        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Total Gastos"           value={fmtCRC(totalGastos)}   sub="Operativos + Personal"           accent="text-orange-500"                           bg="bg-orange-50"                          iconColor="text-orange-500" info="Gastos operativos + costo bruto de planilla, sin restar deducciones." />
         <StatCard
           loading={loading}
           icon={<Scale size={14} />}
@@ -112,8 +112,9 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
           accent={balance >= 0 ? 'text-blue-600' : 'text-red-500'}
           bg={balance >= 0 ? 'bg-blue-50' : 'bg-red-50'}
           iconColor={balance >= 0 ? 'text-blue-600' : 'text-red-500'}
+          info="Total Ingresos (solo pagado) − Total Gastos del período."
         />
-        <StatCard loading={loading} icon={<BarChart2 size={14} />}   label="Ratio gastos/ingresos"  value={ratio !== null ? `${ratio}%` : '—'} sub="Gastos como % de ingresos" accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" />
+        <StatCard loading={loading} icon={<BarChart2 size={14} />}   label="Ratio gastos/ingresos"  value={ratio !== null ? `${ratio}%` : '—'} sub="Gastos como % de ingresos" accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" info="Qué porcentaje de los ingresos pagados se fue en gastos. Más de 100% significa que los gastos superaron lo cobrado." />
       </div>
 
       <ChartCard title="Ingresos vs Gastos por día" loading={loading}>

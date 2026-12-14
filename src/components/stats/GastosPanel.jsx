@@ -96,10 +96,10 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard loading={loading} icon={<DollarSign size={14} />} label="Gastos operativos"  value={fmtCRC(totalExpenses)} sub={`${expenses.length} registros`}  accent="text-orange-500" bg="bg-orange-50" iconColor="text-orange-500" />
-        <StatCard loading={loading} icon={<Users size={14} />}      label="Costo de personal"  value={fmtCRC(totalEmp)}      sub={`${empCosts.length} registros`} accent="text-indigo-500" bg="bg-indigo-50" iconColor="text-indigo-500" />
-        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Total combinado"  value={fmtCRC(totalCombined)} sub={periodLabel}                                    accent="text-slate-800"  bg="bg-slate-100" iconColor="text-slate-600" />
-        <StatCard loading={loading} icon={<Hash size={14} />}        label="Registros totales" value={(expenses.length + empCosts.length).toLocaleString()} sub={`${expenses.length} gastos · ${empCosts.length} personal`} accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" />
+        <StatCard loading={loading} icon={<DollarSign size={14} />} label="Gastos operativos"  value={fmtCRC(totalExpenses)} sub={`${expenses.length} registros`}  accent="text-orange-500" bg="bg-orange-50" iconColor="text-orange-500" info="Suma de gastos operativos registrados en el período (tabla expenses). No incluye el costo de planilla." />
+        <StatCard loading={loading} icon={<Users size={14} />}      label="Costo de personal"  value={fmtCRC(totalEmp)}      sub={`${empCosts.length} registros`} accent="text-indigo-500" bg="bg-indigo-50" iconColor="text-indigo-500" info="Costo bruto de planilla en el período, antes de restar deducciones (CCSS, etc.)." />
+        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Total combinado"  value={fmtCRC(totalCombined)} sub={periodLabel}                                    accent="text-slate-800"  bg="bg-slate-100" iconColor="text-slate-600" info="Gastos operativos + costo bruto de personal. No es un balance: no considera ingresos." />
+        <StatCard loading={loading} icon={<Hash size={14} />}        label="Registros totales" value={(expenses.length + empCosts.length).toLocaleString()} sub={`${expenses.length} gastos · ${empCosts.length} personal`} accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" info="Cantidad de filas contadas (gastos + registros de planilla), no de categorías ni empleados únicos." />
       </div>
 
       <ChartCard title="Gastos por día" loading={loading}>
