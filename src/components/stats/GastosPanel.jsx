@@ -7,10 +7,11 @@ import {
 } from 'recharts';
 
 import ChartCard from '../ChartCard';
+import ChartTooltip from '../ChartTooltip';
 import StatCard from './StatCard';
 import {
-  isoWeekMonday, fmtCRC, renderDonutLabel,
-  EXP_COLOR, EMP_COLOR, CATEGORY_COLORS,
+  isoWeekMonday, fmtCRC, fmtFullDate, fmtWeekLabel, fmtCRCWithPct, renderDonutLabel,
+  EXP_COLOR, EMP_COLOR, CATEGORY_COLORS, AXIS_TICK, AXIS_STROKE, GRID_STROKE,
 } from '../../utils/chartUtils';
 
 const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
@@ -56,6 +57,7 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
       const acumPersonal = (prev?.acumPersonal ?? 0) + empDayMap[date];
       acc.push({
         date: date.slice(5).replace('-', '/'),
+        fullDate: fmtFullDate(date),
         gastos: dayMap[date],
         personal: empDayMap[date],
         total: dayMap[date] + empDayMap[date],
@@ -73,7 +75,7 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
     const weeklyData = Object.entries(weekMap)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, { gastos, personal }]) => ({
-        semana: date.slice(5).replace('-', '/'), gastos, personal, total: gastos + personal,
+        semana: date.slice(5).replace('-', '/'), fullDate: fmtWeekLabel(date), gastos, personal, total: gastos + personal,
       }));
 
     const totalExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
@@ -83,26 +85,33 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
   }, [expenses, empCosts, dateRange]);
 
   const totalCombined = totalExpenses + totalEmp;
+  const categoryTotal = categoryData.reduce((s, c) => s + c.value, 0);
+
+  const dayTooltipFormatter = (v, n) => [fmtCRC(v), n === 'gastos' ? 'Operativos' : 'Personal'];
+  const dayTotalRow = (payload) => ({
+    label: 'Total',
+    value: fmtCRC(payload.reduce((s, p) => s + (p.value || 0), 0)),
+  });
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard icon={<DollarSign size={14} />} label="Gastos operativos"  value={loading ? '—' : fmtCRC(totalExpenses)} sub={loading ? '' : `${expenses.length} registros`}  accent="text-orange-500" bg="bg-orange-50" iconColor="text-orange-500" />
-        <StatCard icon={<Users size={14} />}      label="Costo de personal"  value={loading ? '—' : fmtCRC(totalEmp)}      sub={loading ? '' : `${empCosts.length} registros`} accent="text-indigo-500" bg="bg-indigo-50" iconColor="text-indigo-500" />
-        <StatCard icon={<TrendingDown size={14} />} label="Total combinado"  value={loading ? '—' : fmtCRC(totalCombined)} sub={periodLabel}                                    accent="text-slate-800"  bg="bg-slate-100" iconColor="text-slate-600" />
-        <StatCard icon={<Hash size={14} />}        label="Registros totales" value={loading ? '—' : (expenses.length + empCosts.length).toLocaleString()} sub={loading ? '' : `${expenses.length} gastos · ${empCosts.length} personal`} accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" />
+        <StatCard loading={loading} icon={<DollarSign size={14} />} label="Gastos operativos"  value={fmtCRC(totalExpenses)} sub={`${expenses.length} registros`}  accent="text-orange-500" bg="bg-orange-50" iconColor="text-orange-500" />
+        <StatCard loading={loading} icon={<Users size={14} />}      label="Costo de personal"  value={fmtCRC(totalEmp)}      sub={`${empCosts.length} registros`} accent="text-indigo-500" bg="bg-indigo-50" iconColor="text-indigo-500" />
+        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Total combinado"  value={fmtCRC(totalCombined)} sub={periodLabel}                                    accent="text-slate-800"  bg="bg-slate-100" iconColor="text-slate-600" />
+        <StatCard loading={loading} icon={<Hash size={14} />}        label="Registros totales" value={(expenses.length + empCosts.length).toLocaleString()} sub={`${expenses.length} gastos · ${empCosts.length} personal`} accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" />
       </div>
 
-      <ChartCard title="Gastos por día" sub={periodLabel} loading={loading}>
+      <ChartCard title="Gastos por día" loading={loading}>
         {combinedByDay.every((d) => d.total === 0) ? (
-          <p className="text-sm text-slate-400 py-8 text-center">Sin gastos en el período</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin gastos en el período</p>
         ) : (
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={combinedByDay} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} interval={Math.max(0, Math.floor(combinedByDay.length / 10) - 1)} stroke="#cbd5e1" />
-              <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v, n) => [fmtCRC(v), n === 'gastos' ? 'Operativos' : 'Personal']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="date" tick={AXIS_TICK} interval={Math.max(0, Math.floor(combinedByDay.length / 10) - 1)} stroke={AXIS_STROKE} />
+              <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+              <Tooltip content={<ChartTooltip formatter={dayTooltipFormatter} renderExtra={dayTotalRow} />} />
               <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'gastos' ? 'Operativos' : 'Personal')} />
               <Bar dataKey="gastos" stackId="a" fill={EXP_COLOR} maxBarSize={32} />
               <Bar dataKey="personal" stackId="a" fill={EMP_COLOR} radius={[4, 4, 0, 0]} maxBarSize={32} />
@@ -111,9 +120,9 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
         )}
       </ChartCard>
 
-      <ChartCard title="Flujo acumulado de gastos" sub={periodLabel} loading={loading}>
+      <ChartCard title="Flujo acumulado de gastos" loading={loading}>
         {combinedByDay.every((d) => d.acumTotal === 0) ? (
-          <p className="text-sm text-slate-400 py-8 text-center">Sin gastos en el período</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin gastos en el período</p>
         ) : (
           <ResponsiveContainer width="100%" height={220}>
             <AreaChart data={combinedByDay} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
@@ -127,10 +136,13 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
                   <stop offset="95%" stopColor={EMP_COLOR} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} interval={Math.max(0, Math.floor(combinedByDay.length / 10) - 1)} stroke="#cbd5e1" />
-              <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v, n) => [fmtCRC(v), n === 'acumGastos' ? 'Acum. Operativos' : 'Acum. Personal']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="date" tick={AXIS_TICK} interval={Math.max(0, Math.floor(combinedByDay.length / 10) - 1)} stroke={AXIS_STROKE} />
+              <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+              <Tooltip content={<ChartTooltip
+                formatter={(v, n) => [fmtCRC(v), n === 'acumGastos' ? 'Acum. Operativos' : 'Acum. Personal']}
+                renderExtra={(payload) => ({ label: 'Acum. total', value: fmtCRC(payload.reduce((s, p) => s + (p.value || 0), 0)) })}
+              />} />
               <Legend iconType="circle" iconSize={9} wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'acumGastos' ? 'Operativos (acum.)' : 'Personal (acum.)')} />
               <Area type="monotone" dataKey="acumGastos" stroke={EXP_COLOR} strokeWidth={2} fill="url(#sGradExp)" dot={false} activeDot={{ r: 4 }} />
               <Area type="monotone" dataKey="acumPersonal" stroke={EMP_COLOR} strokeWidth={2} fill="url(#sGradEmp)" dot={false} activeDot={{ r: 4 }} />
@@ -140,32 +152,32 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
       </ChartCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <ChartCard title="Distribución por categoría" sub={periodLabel} loading={loading}>
+        <ChartCard title="Distribución por categoría" loading={loading}>
           {categoryData.length === 0 ? (
-            <p className="text-sm text-slate-400 py-8 text-center">Sin datos</p>
+            <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin datos</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
                 <Pie data={categoryData} cx="50%" cy="45%" innerRadius={65} outerRadius={100} dataKey="value" labelLine={false} label={renderDonutLabel}>
                   {categoryData.map((_, i) => <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />)}
                 </Pie>
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v, n) => [fmtCRC(v), n]} />
+                <Tooltip content={<ChartTooltip formatter={(v, n) => [fmtCRCWithPct(v, categoryTotal), n]} />} />
                 <Legend iconType="circle" iconSize={9} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
               </PieChart>
             </ResponsiveContainer>
           )}
         </ChartCard>
 
-        <ChartCard title="Gastos por categoría" sub={periodLabel} loading={loading}>
+        <ChartCard title="Gastos por categoría" loading={loading}>
           {categoryData.length === 0 ? (
-            <p className="text-sm text-slate-400 py-8 text-center">Sin datos</p>
+            <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin datos</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <BarChart layout="vertical" data={categoryData} margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-                <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} stroke="#cbd5e1" />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v) => [fmtCRC(v), 'Total']} />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} horizontal={false} />
+                <XAxis type="number" tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+                <YAxis type="category" dataKey="name" width={120} tick={AXIS_TICK} stroke={AXIS_STROKE} />
+                <Tooltip content={<ChartTooltip formatter={(v) => [fmtCRCWithPct(v, categoryTotal), 'Total']} />} />
                 <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={24}>
                   {categoryData.map((_, i) => <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />)}
                 </Bar>
@@ -179,10 +191,10 @@ const GastosPanel = ({ expenses, empCosts, dateRange, loading }) => {
         <ChartCard title="Comparativa semanal" sub="Operativos vs Personal por semana" loading={loading}>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="semana" tick={{ fontSize: 11 }} stroke="#cbd5e1" />
-              <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v, n) => [fmtCRC(v), n === 'gastos' ? 'Operativos' : 'Personal']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="semana" tick={AXIS_TICK} stroke={AXIS_STROKE} />
+              <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+              <Tooltip content={<ChartTooltip formatter={dayTooltipFormatter} renderExtra={dayTotalRow} />} />
               <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'gastos' ? 'Operativos' : 'Personal')} />
               <Bar dataKey="gastos" fill={EXP_COLOR} radius={[4, 4, 0, 0]} maxBarSize={40} />
               <Bar dataKey="personal" fill={EMP_COLOR} radius={[4, 4, 0, 0]} maxBarSize={40} />

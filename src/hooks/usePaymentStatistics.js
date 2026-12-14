@@ -55,12 +55,15 @@ export const usePaymentStatistics = ({ from, to }) => {
   useEffect(() => {
     if (!from || !to) return;
 
+    let cancelled = false;
+
     /**
      * Ejecuta la consulta de pagos
      */
     const run = async () => {
       try {
         setLoading(true);
+        setError(null);
 
         const { data, error } = await supabase
           .schema('operations')
@@ -72,18 +75,21 @@ export const usePaymentStatistics = ({ from, to }) => {
           .lte('payment_date', to)
           .order('payment_date');
 
+        if (cancelled) return;
         if (error) throw error;
 
         setPayments(data || []);
       } catch (err) {
+        if (cancelled) return;
         console.error(err);
         setError(err.message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     run();
+    return () => { cancelled = true; };
   }, [from, to, supabase]);
 
   return {

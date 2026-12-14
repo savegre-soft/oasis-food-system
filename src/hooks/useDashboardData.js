@@ -43,6 +43,21 @@ import { mealTypesOf } from '../components/orderUtils';
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
 /**
+ * Formatea un Date a 'YYYY-MM-DD' usando sus componentes LOCALES (no UTC).
+ * `.toISOString()` convierte a UTC primero, lo que corre la fecha un día
+ * en zonas con offset negativo (como Costa Rica, UTC-6) cuando la hora local
+ * es >= 18:00 — por eso no se usa directamente sobre un Date con hora actual.
+ * @param {Date} date
+ * @returns {string}
+ */
+const toLocalISODate = (date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+/**
  * Obtiene el rango de la semana actual (lunes a domingo)
  * @returns {DateRange}
  */
@@ -58,8 +73,8 @@ export const getThisWeek = () => {
   sunday.setDate(monday.getDate() + 6);
 
   return {
-    from: monday.toISOString().split('T')[0],
-    to: sunday.toISOString().split('T')[0],
+    from: toLocalISODate(monday),
+    to: toLocalISODate(sunday),
   };
 };
 
@@ -74,8 +89,8 @@ export const getLast = (days) => {
   from.setDate(today.getDate() - (days - 1));
 
   return {
-    from: from.toISOString().split('T')[0],
-    to: today.toISOString().split('T')[0],
+    from: toLocalISODate(from),
+    to: toLocalISODate(today),
   };
 };
 
@@ -87,12 +102,8 @@ export const getThisMonth = () => {
   const today = new Date();
 
   return {
-    from: new Date(today.getFullYear(), today.getMonth(), 1)
-      .toISOString()
-      .split('T')[0],
-    to: new Date(today.getFullYear(), today.getMonth() + 1, 0)
-      .toISOString()
-      .split('T')[0],
+    from: toLocalISODate(new Date(today.getFullYear(), today.getMonth(), 1)),
+    to: toLocalISODate(new Date(today.getFullYear(), today.getMonth() + 1, 0)),
   };
 };
 

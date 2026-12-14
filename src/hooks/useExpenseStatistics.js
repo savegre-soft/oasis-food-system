@@ -57,12 +57,15 @@ export const useExpenseStatistics = ({ from, to }) => {
   useEffect(() => {
     if (!from || !to) return;
 
+    let cancelled = false;
+
     /**
      * Ejecuta fetch paralelo de gastos y costos de empleados
      */
     const run = async () => {
       try {
         setLoading(true);
+        setError(null);
 
         const [
           { data: expData, error: expError },
@@ -87,20 +90,23 @@ export const useExpenseStatistics = ({ from, to }) => {
             .order('WorkDate'),
         ]);
 
+        if (cancelled) return;
         if (expError) throw expError;
         if (empError) throw empError;
 
         setExpenses(expData || []);
         setEmpCosts(empData || []);
       } catch (err) {
+        if (cancelled) return;
         console.error(err);
         setError(err.message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     run();
+    return () => { cancelled = true; };
   }, [from, to, supabase]);
 
   return {

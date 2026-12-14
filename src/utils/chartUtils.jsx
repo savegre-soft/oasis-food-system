@@ -11,9 +11,31 @@ export const isoWeekMonday = (dateStr) => {
   return monday.toISOString().split('T')[0];
 };
 
+/** Etiqueta "lun 15 dic" para el encabezado de un tooltip, a partir de 'YYYY-MM-DD'. */
+export const fmtFullDate = (dateStr) => {
+  const d = new Date(dateStr + 'T00:00:00');
+  const label = d.toLocaleDateString('es-CR', { weekday: 'short', day: 'numeric', month: 'short' });
+  return label.charAt(0).toUpperCase() + label.slice(1).replace('.', '');
+};
+
+/** Etiqueta "Semana del 15 dic" para el encabezado de un tooltip semanal. */
+export const fmtWeekLabel = (mondayStr) => `Semana del ${fmtFullDate(mondayStr).split(' ').slice(1).join(' ')}`;
+
 // ── Formatters ────────────────────────────────────────────────────────────────
 
 export const fmtCRC = (v) => `₡${Number(v).toLocaleString()}`;
+
+/** Monto + porcentaje del total, para tooltips de donas/pies ("₡12,000 (34%)"). */
+export const fmtCRCWithPct = (value, total) => {
+  const pct = total > 0 ? ((value / total) * 100).toFixed(0) : 0;
+  return `${fmtCRC(value)} (${pct}%)`;
+};
+
+// ── Chart theme (tick/axis/grid colors legibles en claro y oscuro) ─────────────
+
+export const AXIS_TICK = { fontSize: 11, fill: '#94a3b8' }; // slate-400
+export const AXIS_STROKE = '#94a3b8';
+export const GRID_STROKE = 'rgba(148, 163, 184, 0.25)'; // slate-400 @ 25%
 
 // ── Donut label renderer (Recharts) ───────────────────────────────────────────
 
@@ -120,7 +142,7 @@ export const buildIncomeStats = (payments, dateRange) => {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, total]) => {
       running += total;
-      return { date: date.slice(5).replace('-', '/'), total, acumulado: running };
+      return { date: date.slice(5).replace('-', '/'), fullDate: fmtFullDate(date), total, acumulado: running };
     });
 
   const incomeByType = [
@@ -145,7 +167,7 @@ export const buildIncomeStats = (payments, dateRange) => {
 
   const weeklyData = Object.entries(weekMap)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, total]) => ({ semana: date.slice(5).replace('-', '/'), total }));
+    .map(([date, total]) => ({ semana: date.slice(5).replace('-', '/'), fullDate: fmtWeekLabel(date), total }));
 
   const pendingChart = statusMap.pending;
   const paidChart = statusMap.paid;

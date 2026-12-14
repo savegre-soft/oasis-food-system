@@ -6,11 +6,23 @@ import {
 } from 'recharts';
 
 import ChartCard from '../ChartCard';
+import ChartTooltip from '../ChartTooltip';
 import StatCard from './StatCard';
-import { isoWeekMonday, fmtCRC, EMP_COLOR, CATEGORY_COLORS } from '../../utils/chartUtils';
+import {
+  isoWeekMonday, fmtCRC, fmtWeekLabel, EMP_COLOR, CATEGORY_COLORS,
+  AXIS_TICK, AXIS_STROKE, GRID_STROKE,
+} from '../../utils/chartUtils';
 
 const NET_COLOR = '#22c55e';
 const DED_COLOR = '#ef4444';
+
+// bruto y neto no son sumables (neto = bruto - deducciones), así que el
+// tooltip muestra la deducción implícita en vez de un "total" engañoso.
+const deductionRow = (payload) => {
+  const bruto = payload.find((p) => p.dataKey === 'bruto')?.value ?? 0;
+  const neto = payload.find((p) => p.dataKey === 'neto')?.value ?? 0;
+  return { label: 'Deducción', value: fmtCRC(bruto - neto) };
+};
 
 const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
   const periodLabel = `${dateRange.from} → ${dateRange.to}`;
@@ -61,6 +73,7 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, { bruto, neto }]) => ({
           semana: date.slice(5).replace('-', '/'),
+          fullDate: fmtWeekLabel(date),
           bruto,
           neto,
         }));
@@ -85,40 +98,47 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
       };
     }, [empCosts]);
 
+  const byTypeTotal = byType.reduce((s, t) => s + t.value, 0);
+  const dedTotal = dedByDesc.reduce((s, d) => s + d.value, 0);
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
+          loading={loading}
           icon={<DollarSign size={14} />}
           label="Total Bruto"
-          value={loading ? '—' : fmtCRC(totalBruto)}
+          value={fmtCRC(totalBruto)}
           sub={`${empCosts.length} registros`}
           accent="text-indigo-600"
           bg="bg-indigo-50"
           iconColor="text-indigo-600"
         />
         <StatCard
+          loading={loading}
           icon={<TrendingDown size={14} />}
           label="Total Deducciones"
-          value={loading ? '—' : fmtCRC(totalDeductions)}
+          value={fmtCRC(totalDeductions)}
           sub={periodLabel}
           accent="text-red-500"
           bg="bg-red-50"
           iconColor="text-red-500"
         />
         <StatCard
+          loading={loading}
           icon={<Users size={14} />}
           label="Neto a Pagar"
-          value={loading ? '—' : fmtCRC(totalNeto)}
+          value={fmtCRC(totalNeto)}
           sub={periodLabel}
           accent="text-green-600"
           bg="bg-green-50"
           iconColor="text-green-600"
         />
         <StatCard
+          loading={loading}
           icon={<Hash size={14} />}
           label="Pagos registrados"
-          value={loading ? '—' : empCosts.length.toString()}
+          value={empCosts.length.toString()}
           sub="En el período"
           accent="text-slate-700"
           bg="bg-slate-100"
@@ -127,31 +147,31 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
       </div>
 
       {byEmployee.length > 0 && (
-        <ChartCard title="Pagos por empleado" sub={periodLabel} loading={loading}>
+        <ChartCard title="Pagos por empleado" loading={loading}>
           <ResponsiveContainer width="100%" height={Math.max(180, byEmployee.length * 44)}>
             <BarChart
               layout="vertical"
               data={byEmployee}
               margin={{ top: 4, right: 24, left: 8, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} horizontal={false} />
               <XAxis
                 type="number"
-                tick={{ fontSize: 11 }}
-                stroke="#cbd5e1"
+                tick={AXIS_TICK}
+                stroke={AXIS_STROKE}
                 tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`}
               />
               <YAxis
                 type="category"
                 dataKey="name"
                 width={120}
-                tick={{ fontSize: 11 }}
-                stroke="#cbd5e1"
+                tick={AXIS_TICK}
+                stroke={AXIS_STROKE}
               />
-              <Tooltip
-                contentStyle={{ borderRadius: 8, fontSize: 12 }}
+              <Tooltip content={<ChartTooltip
                 formatter={(v, n) => [fmtCRC(v), n === 'bruto' ? 'Bruto' : 'Neto']}
-              />
+                renderExtra={deductionRow}
+              />} />
               <Legend
                 iconType="square"
                 iconSize={10}
@@ -166,20 +186,20 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
       )}
 
       {byWeek.length > 0 && (
-        <ChartCard title="Pagos por semana" sub={periodLabel} loading={loading}>
+        <ChartCard title="Pagos por semana" loading={loading}>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={byWeek} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="semana" tick={{ fontSize: 11 }} stroke="#cbd5e1" />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="semana" tick={AXIS_TICK} stroke={AXIS_STROKE} />
               <YAxis
-                tick={{ fontSize: 11 }}
-                stroke="#cbd5e1"
+                tick={AXIS_TICK}
+                stroke={AXIS_STROKE}
                 tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`}
               />
-              <Tooltip
-                contentStyle={{ borderRadius: 8, fontSize: 12 }}
+              <Tooltip content={<ChartTooltip
                 formatter={(v, n) => [fmtCRC(v), n === 'bruto' ? 'Bruto' : 'Neto']}
-              />
+                renderExtra={deductionRow}
+              />} />
               <Legend
                 iconType="square"
                 iconSize={10}
@@ -211,10 +231,9 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
                     <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip
-                  contentStyle={{ borderRadius: 8, fontSize: 12 }}
-                  formatter={(v, n) => [`${v} pagos`, n]}
-                />
+                <Tooltip content={<ChartTooltip
+                  formatter={(v, n) => [`${v} pagos (${byTypeTotal > 0 ? ((v / byTypeTotal) * 100).toFixed(0) : 0}%)`, n]}
+                />} />
                 <Legend
                   iconType="circle"
                   iconSize={9}
@@ -226,31 +245,30 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
         )}
 
         {dedByDesc.length > 0 && (
-          <ChartCard title="Deducciones por tipo" sub={periodLabel} loading={loading}>
+          <ChartCard title="Deducciones por tipo" loading={loading}>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart
                 layout="vertical"
                 data={dedByDesc}
                 margin={{ top: 0, right: 24, left: 8, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} horizontal={false} />
                 <XAxis
                   type="number"
-                  tick={{ fontSize: 11 }}
-                  stroke="#cbd5e1"
+                  tick={AXIS_TICK}
+                  stroke={AXIS_STROKE}
                   tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`}
                 />
                 <YAxis
                   type="category"
                   dataKey="name"
                   width={110}
-                  tick={{ fontSize: 11 }}
-                  stroke="#cbd5e1"
+                  tick={AXIS_TICK}
+                  stroke={AXIS_STROKE}
                 />
-                <Tooltip
-                  contentStyle={{ borderRadius: 8, fontSize: 12 }}
-                  formatter={(v) => [fmtCRC(v), 'Total']}
-                />
+                <Tooltip content={<ChartTooltip
+                  formatter={(v) => [`${fmtCRC(v)} (${dedTotal > 0 ? ((v / dedTotal) * 100).toFixed(0) : 0}%)`, 'Total']}
+                />} />
                 <Bar dataKey="value" fill={DED_COLOR} radius={[0, 4, 4, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>

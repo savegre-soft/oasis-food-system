@@ -7,8 +7,19 @@ import {
 } from 'recharts';
 
 import ChartCard from '../ChartCard';
+import ChartTooltip from '../ChartTooltip';
 import StatCard from './StatCard';
-import { isoWeekMonday, fmtCRC, ING_COLOR, EXP_COLOR, BAL_COLOR } from '../../utils/chartUtils';
+import {
+  isoWeekMonday, fmtCRC, fmtFullDate, fmtWeekLabel,
+  ING_COLOR, EXP_COLOR, BAL_COLOR, AXIS_TICK, AXIS_STROKE, GRID_STROKE,
+} from '../../utils/chartUtils';
+
+const balanceRow = (payload) => {
+  const ingresos = payload.find((p) => p.dataKey === 'ingresos')?.value ?? 0;
+  const gastos = payload.find((p) => p.dataKey === 'gastos')?.value ?? 0;
+  const bal = ingresos - gastos;
+  return { label: 'Balance', value: `${bal >= 0 ? '+' : ''}${fmtCRC(bal)}` };
+};
 
 const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) => {
   const periodLabel = `${dateRange.from} → ${dateRange.to}`;
@@ -26,7 +37,9 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
 
     const weekMap = {};
 
-    payments.forEach((p) => {
+    // Solo los pagos 'paid' son dinero efectivamente recibido (mismo criterio
+    // que buildIncomeStats en IngresosPanel) — 'pending'/'cancelled' no cuentan como ingreso.
+    payments.filter((p) => p.status === 'paid').forEach((p) => {
       const amt = p.amount || 0;
       if (p.payment_date in dayMap) dayMap[p.payment_date].ingresos += amt;
       const wk = isoWeekMonday(p.payment_date);
@@ -57,6 +70,7 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
       const acumGastos = (prev?.acumGastos ?? 0) + gastos;
       acc.push({
         date: date.slice(5).replace('-', '/'),
+        fullDate: fmtFullDate(date),
         ingresos, gastos,
         balance: ingresos - gastos,
         acumIngresos,
@@ -69,10 +83,10 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
     const weeklyVs = Object.entries(weekMap)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, { ingresos, gastos }]) => ({
-        semana: date.slice(5).replace('-', '/'), ingresos, gastos, balance: ingresos - gastos,
+        semana: date.slice(5).replace('-', '/'), fullDate: fmtWeekLabel(date), ingresos, gastos, balance: ingresos - gastos,
       }));
 
-    const totalIngresos = payments.reduce((s, p) => s + (p.amount || 0), 0);
+    const totalIngresos = payments.filter((p) => p.status === 'paid').reduce((s, p) => s + (p.amount || 0), 0);
     const totalGastos =
       expenses.reduce((s, e) => s + (e.amount || 0), 0) +
       empCosts.reduce((s, e) => s + (e.Amount || 0), 0);
@@ -87,30 +101,34 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard icon={<TrendingUp size={14} />}  label="Total Ingresos"         value={loading ? '—' : fmtCRC(totalIngresos)} sub={periodLabel}                    accent="text-emerald-600"                          bg="bg-emerald-50"                         iconColor="text-emerald-600" />
-        <StatCard icon={<TrendingDown size={14} />} label="Total Gastos"           value={loading ? '—' : fmtCRC(totalGastos)}   sub="Operativos + Personal"           accent="text-orange-500"                           bg="bg-orange-50"                          iconColor="text-orange-500" />
+        <StatCard loading={loading} icon={<TrendingUp size={14} />}  label="Total Ingresos"         value={fmtCRC(totalIngresos)} sub={periodLabel}                    accent="text-emerald-600"                          bg="bg-emerald-50"                         iconColor="text-emerald-600" />
+        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Total Gastos"           value={fmtCRC(totalGastos)}   sub="Operativos + Personal"           accent="text-orange-500"                           bg="bg-orange-50"                          iconColor="text-orange-500" />
         <StatCard
+          loading={loading}
           icon={<Scale size={14} />}
           label="Balance neto"
-          value={loading ? '—' : fmtCRC(balance)}
+          value={fmtCRC(balance)}
           sub={balance >= 0 ? 'Superávit' : 'Déficit'}
           accent={balance >= 0 ? 'text-blue-600' : 'text-red-500'}
           bg={balance >= 0 ? 'bg-blue-50' : 'bg-red-50'}
           iconColor={balance >= 0 ? 'text-blue-600' : 'text-red-500'}
         />
-        <StatCard icon={<BarChart2 size={14} />}   label="Ratio gastos/ingresos"  value={loading ? '—' : (ratio !== null ? `${ratio}%` : '—')} sub="Gastos como % de ingresos" accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" />
+        <StatCard loading={loading} icon={<BarChart2 size={14} />}   label="Ratio gastos/ingresos"  value={ratio !== null ? `${ratio}%` : '—'} sub="Gastos como % de ingresos" accent="text-slate-700" bg="bg-slate-100" iconColor="text-slate-500" />
       </div>
 
-      <ChartCard title="Ingresos vs Gastos por día" sub={periodLabel} loading={loading}>
+      <ChartCard title="Ingresos vs Gastos por día" loading={loading}>
         {vsByDay.every((d) => d.ingresos === 0 && d.gastos === 0) ? (
-          <p className="text-sm text-slate-400 py-8 text-center">Sin datos en el período</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin datos en el período</p>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={vsByDay} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} interval={Math.max(0, Math.floor(vsByDay.length / 10) - 1)} stroke="#cbd5e1" />
-              <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v, n) => [fmtCRC(v), n === 'ingresos' ? 'Ingresos' : 'Gastos']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="date" tick={AXIS_TICK} interval={Math.max(0, Math.floor(vsByDay.length / 10) - 1)} stroke={AXIS_STROKE} />
+              <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+              <Tooltip content={<ChartTooltip
+                formatter={(v, n) => [fmtCRC(v), n === 'ingresos' ? 'Ingresos' : 'Gastos']}
+                renderExtra={balanceRow}
+              />} />
               <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'ingresos' ? 'Ingresos' : 'Gastos')} />
               <Bar dataKey="ingresos" fill={ING_COLOR} radius={[4, 4, 0, 0]} maxBarSize={28} />
               <Bar dataKey="gastos" fill={EXP_COLOR} radius={[4, 4, 0, 0]} maxBarSize={28} />
@@ -119,9 +137,9 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
         )}
       </ChartCard>
 
-      <ChartCard title="Flujo acumulado: Ingresos vs Gastos" sub={periodLabel} loading={loading}>
+      <ChartCard title="Flujo acumulado: Ingresos vs Gastos" loading={loading}>
         {vsByDay.every((d) => d.acumIngresos === 0 && d.acumGastos === 0) ? (
-          <p className="text-sm text-slate-400 py-8 text-center">Sin datos en el período</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin datos en el período</p>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
             <AreaChart data={vsByDay} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
@@ -135,10 +153,18 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
                   <stop offset="95%" stopColor={EXP_COLOR} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} interval={Math.max(0, Math.floor(vsByDay.length / 10) - 1)} stroke="#cbd5e1" />
-              <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v, n) => [fmtCRC(v), n === 'acumIngresos' ? 'Ingresos (acum.)' : 'Gastos (acum.)']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="date" tick={AXIS_TICK} interval={Math.max(0, Math.floor(vsByDay.length / 10) - 1)} stroke={AXIS_STROKE} />
+              <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+              <Tooltip content={<ChartTooltip
+                formatter={(v, n) => [fmtCRC(v), n === 'acumIngresos' ? 'Ingresos (acum.)' : 'Gastos (acum.)']}
+                renderExtra={(payload) => {
+                  const inc = payload.find((p) => p.dataKey === 'acumIngresos')?.value ?? 0;
+                  const exp = payload.find((p) => p.dataKey === 'acumGastos')?.value ?? 0;
+                  const bal = inc - exp;
+                  return { label: 'Balance acum.', value: `${bal >= 0 ? '+' : ''}${fmtCRC(bal)}` };
+                }}
+              />} />
               <Legend iconType="circle" iconSize={9} wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'acumIngresos' ? 'Ingresos (acum.)' : 'Gastos (acum.)')} />
               <Area type="monotone" dataKey="acumIngresos" stroke={ING_COLOR} strokeWidth={2.5} fill="url(#cGradInc)" dot={false} activeDot={{ r: 4 }} />
               <Area type="monotone" dataKey="acumGastos" stroke={EXP_COLOR} strokeWidth={2.5} fill="url(#cGradExp)" dot={false} activeDot={{ r: 4 }} />
@@ -149,14 +175,14 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
 
       <ChartCard title="Balance neto por día" sub="Ingresos – Gastos" loading={loading}>
         {vsByDay.every((d) => d.balance === 0) ? (
-          <p className="text-sm text-slate-400 py-8 text-center">Sin datos en el período</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin datos en el período</p>
         ) : (
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={vsByDay} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} interval={Math.max(0, Math.floor(vsByDay.length / 10) - 1)} stroke="#cbd5e1" />
-              <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v) => [fmtCRC(v), 'Balance']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="date" tick={AXIS_TICK} interval={Math.max(0, Math.floor(vsByDay.length / 10) - 1)} stroke={AXIS_STROKE} />
+              <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+              <Tooltip content={<ChartTooltip formatter={(v) => [fmtCRC(v), 'Balance']} />} />
               <Bar dataKey="balance" radius={[4, 4, 0, 0]} maxBarSize={28}>
                 {vsByDay.map((d, i) => <Cell key={i} fill={d.balance >= 0 ? BAL_COLOR : '#ef4444'} />)}
               </Bar>
@@ -169,10 +195,13 @@ const ComparativaPanel = ({ expenses, empCosts, payments, dateRange, loading }) 
         <ChartCard title="Comparativa semanal: Ingresos vs Gastos" sub="Por semana en el período" loading={loading}>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={weeklyVs} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="semana" tick={{ fontSize: 11 }} stroke="#cbd5e1" />
-              <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-              <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v, n) => [fmtCRC(v), n === 'ingresos' ? 'Ingresos' : n === 'gastos' ? 'Gastos' : 'Balance']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+              <XAxis dataKey="semana" tick={AXIS_TICK} stroke={AXIS_STROKE} />
+              <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+              <Tooltip content={<ChartTooltip
+                formatter={(v, n) => [fmtCRC(v), n === 'ingresos' ? 'Ingresos' : n === 'gastos' ? 'Gastos' : 'Balance']}
+                renderExtra={balanceRow}
+              />} />
               <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'ingresos' ? 'Ingresos' : v === 'gastos' ? 'Gastos' : 'Balance')} />
               <Bar dataKey="ingresos" fill={ING_COLOR} radius={[4, 4, 0, 0]} maxBarSize={36} />
               <Bar dataKey="gastos" fill={EXP_COLOR} radius={[4, 4, 0, 0]} maxBarSize={36} />
