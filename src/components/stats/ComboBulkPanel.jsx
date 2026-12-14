@@ -6,8 +6,9 @@ import {
 
 import { useApp } from '../../context/AppContext';
 import ChartCard from '../ChartCard';
+import ChartTooltip from '../ChartTooltip';
 import StatCard from './StatCard';
-import { isoWeekMonday, fmtCRC, CATEGORY_COLORS } from '../../utils/chartUtils';
+import { isoWeekMonday, fmtCRC, fmtWeekLabel, CATEGORY_COLORS, AXIS_TICK, AXIS_STROKE, GRID_STROKE } from '../../utils/chartUtils';
 import { aggregateComboSelections } from '../comboUtils';
 import { summarizeBatch } from '../bulkSalesUtils';
 
@@ -34,33 +35,33 @@ const ComboBulkPanel = ({ payments, dateRange, loading }) => {
   const [fetching, setFetching] = useState(true);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const run = async () => {
-        setFetching(true);
-        const [{ data: orders, error: ordersError }, { data: batches, error: batchesError }] =
-          await Promise.all([
-            supabase
-              .schema('operations')
-              .from('combo_orders')
-              .select(COMBO_ORDER_SELECT)
-              .gte('delivery_date', dateRange.from)
-              .lte('delivery_date', dateRange.to),
-            supabase
-              .schema('operations')
-              .from('bulk_sale_batches')
-              .select(BULK_BATCH_SELECT)
-              .gte('batch_date', dateRange.from)
-              .lte('batch_date', dateRange.to),
-          ]);
-        if (ordersError) console.error(ordersError);
-        if (batchesError) console.error(batchesError);
-        setComboOrders(orders ?? []);
-        setBulkBatches(batches ?? []);
-        setFetching(false);
-      };
-      run();
-    }, 0);
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    const run = async () => {
+      setFetching(true);
+      const [{ data: orders, error: ordersError }, { data: batches, error: batchesError }] =
+        await Promise.all([
+          supabase
+            .schema('operations')
+            .from('combo_orders')
+            .select(COMBO_ORDER_SELECT)
+            .gte('delivery_date', dateRange.from)
+            .lte('delivery_date', dateRange.to),
+          supabase
+            .schema('operations')
+            .from('bulk_sale_batches')
+            .select(BULK_BATCH_SELECT)
+            .gte('batch_date', dateRange.from)
+            .lte('batch_date', dateRange.to),
+        ]);
+      if (cancelled) return;
+      if (ordersError) console.error(ordersError);
+      if (batchesError) console.error(batchesError);
+      setComboOrders(orders ?? []);
+      setBulkBatches(batches ?? []);
+      setFetching(false);
+    };
+    run();
+    return () => { cancelled = true; };
   }, [supabase, dateRange.from, dateRange.to]);
 
   const isLoading = loading || fetching;
@@ -77,7 +78,11 @@ const ComboBulkPanel = ({ payments, dateRange, loading }) => {
 
   const comboTotal = comboPayments.reduce((s, p) => s + (p.amount || 0), 0);
   const comboOrderCount = comboOrders.length;
-  const comboAvg = comboOrderCount > 0 ? comboTotal / comboOrderCount : 0;
+  // El promedio usa el precio de los propios pedidos (filtrados por delivery_date,
+  // igual que comboOrderCount) en vez de comboTotal (filtrado por payment_date) —
+  // mezclar ambos daba un "promedio" que no correspondía a los pedidos contados.
+  const comboOrdersValue = comboOrders.reduce((s, o) => s + (Number(o.price) || 0), 0);
+  const comboAvg = comboOrderCount > 0 ? comboOrdersValue / comboOrderCount : 0;
 
   const comboWeeklyData = useMemo(() => {
     const weekMap = {};
@@ -87,7 +92,7 @@ const ComboBulkPanel = ({ payments, dateRange, loading }) => {
     });
     return Object.entries(weekMap)
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, total]) => ({ semana: date.slice(5).replace('-', '/'), total }));
+      .map(([date, total]) => ({ semana: date.slice(5).replace('-', '/'), fullDate: fmtWeekLabel(date), total }));
   }, [comboPayments]);
 
   const comboTopItems = useMemo(
@@ -124,44 +129,45 @@ const ComboBulkPanel = ({ payments, dateRange, loading }) => {
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
   }, [bulkBatches]);
+  const bulkByDishTotal = bulkByDish.reduce((s, d) => s + d.value, 0);
 
   return (
     <div className="space-y-8">
       <div>
-        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3">Combos</h3>
+        <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">Combos</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-          <StatCard icon={<ShoppingBag size={14} />} label="Vendido (combos)" value={isLoading ? '—' : fmtCRC(comboTotal)} sub={periodLabel} accent="text-violet-600" bg="bg-violet-50" iconColor="text-violet-600" />
-          <StatCard icon={<Hash size={14} />} label="Pedidos de combo" value={isLoading ? '—' : comboOrderCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
-          <StatCard icon={<TrendingUp size={14} />} label="Precio promedio" value={isLoading ? '—' : fmtCRC(comboAvg)} sub="por pedido" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
+          <StatCard loading={isLoading} icon={<ShoppingBag size={14} />} label="Vendido (combos)" value={fmtCRC(comboTotal)} sub={periodLabel} accent="text-violet-600" bg="bg-violet-50" iconColor="text-violet-600" />
+          <StatCard loading={isLoading} icon={<Hash size={14} />} label="Pedidos de combo" value={comboOrderCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
+          <StatCard loading={isLoading} icon={<TrendingUp size={14} />} label="Precio promedio" value={fmtCRC(comboAvg)} sub="por pedido" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <ChartCard title="Ingresos de combos por semana" sub={periodLabel} loading={isLoading}>
+          <ChartCard title="Ingresos de combos por semana" loading={isLoading}>
             {comboWeeklyData.length === 0 ? (
-              <p className="text-sm text-slate-400 py-8 text-center">Sin ingresos de combos en el período</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin ingresos de combos en el período</p>
             ) : (
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={comboWeeklyData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="semana" tick={{ fontSize: 11 }} stroke="#cbd5e1" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v) => [fmtCRC(v), 'Vendido']} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+                  <XAxis dataKey="semana" tick={AXIS_TICK} stroke={AXIS_STROKE} />
+                  <YAxis tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+                  <Tooltip content={<ChartTooltip formatter={(v) => [fmtCRC(v), 'Vendido']} />} />
                   <Bar dataKey="total" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={40} />
                 </BarChart>
               </ResponsiveContainer>
             )}
           </ChartCard>
 
-          <ChartCard title="Ítems más elegidos en combos" sub={periodLabel} loading={isLoading}>
+          <ChartCard title="Ítems más elegidos en combos" loading={isLoading}>
             {comboTopItems.length === 0 ? (
-              <p className="text-sm text-slate-400 py-8 text-center">Sin selecciones en el período</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin selecciones en el período</p>
             ) : (
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart layout="vertical" data={comboTopItems} margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 11 }} stroke="#cbd5e1" allowDecimals={false} />
-                  <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} stroke="#cbd5e1" />
-                  <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v) => [v, 'Veces elegido']} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} horizontal={false} />
+                  <XAxis type="number" tick={AXIS_TICK} stroke={AXIS_STROKE} allowDecimals={false} />
+                  <YAxis type="category" dataKey="name" width={120} tick={AXIS_TICK} stroke={AXIS_STROKE} />
+                  <Tooltip content={<ChartTooltip formatter={(v) => [`${v} veces`, 'Elegido']} />} />
                   <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={20}>
                     {comboTopItems.map((_, i) => (
                       <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />
@@ -175,23 +181,23 @@ const ComboBulkPanel = ({ payments, dateRange, loading }) => {
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3">Ventas Masivas</h3>
+        <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">Ventas Masivas</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-          <StatCard icon={<Boxes size={14} />} label="Vendido (ventas masivas)" value={isLoading ? '—' : fmtCRC(bulkTotal)} sub={periodLabel} accent="text-teal-600" bg="bg-teal-50" iconColor="text-teal-600" />
-          <StatCard icon={<Hash size={14} />} label="Lotes cocinados" value={isLoading ? '—' : bulkBatchCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
-          <StatCard icon={<Percent size={14} />} label="Aprovechamiento" value={isLoading ? '—' : `${utilizationPct}%`} sub="vendido / cocinado" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
+          <StatCard loading={isLoading} icon={<Boxes size={14} />} label="Vendido (ventas masivas)" value={fmtCRC(bulkTotal)} sub={periodLabel} accent="text-teal-600" bg="bg-teal-50" iconColor="text-teal-600" />
+          <StatCard loading={isLoading} icon={<Hash size={14} />} label="Lotes cocinados" value={bulkBatchCount.toLocaleString()} sub={periodLabel} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
+          <StatCard loading={isLoading} icon={<Percent size={14} />} label="Aprovechamiento" value={`${utilizationPct}%`} sub="vendido / cocinado" accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
         </div>
 
-        <ChartCard title="Ingresos de ventas masivas por plato" sub={periodLabel} loading={isLoading}>
+        <ChartCard title="Ingresos de ventas masivas por plato" loading={isLoading}>
           {bulkByDish.length === 0 ? (
-            <p className="text-sm text-slate-400 py-8 text-center">Sin ventas masivas en el período</p>
+            <p className="text-sm text-slate-400 dark:text-slate-500 py-8 text-center">Sin ventas masivas en el período</p>
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart layout="vertical" data={bulkByDish} margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11 }} stroke="#cbd5e1" tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
-                <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} stroke="#cbd5e1" />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} formatter={(v) => [fmtCRC(v), 'Vendido']} />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} horizontal={false} />
+                <XAxis type="number" tick={AXIS_TICK} stroke={AXIS_STROKE} tickFormatter={(v) => `₡${(v / 1000).toFixed(0)}k`} />
+                <YAxis type="category" dataKey="name" width={120} tick={AXIS_TICK} stroke={AXIS_STROKE} />
+                <Tooltip content={<ChartTooltip formatter={(v) => [`${fmtCRC(v)} (${bulkByDishTotal > 0 ? ((v / bulkByDishTotal) * 100).toFixed(0) : 0}%)`, 'Vendido']} />} />
                 <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={20}>
                   {bulkByDish.map((_, i) => (
                     <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />

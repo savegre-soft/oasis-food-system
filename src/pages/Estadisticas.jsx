@@ -15,9 +15,18 @@ const TABS = [
   { key: 'gastos',      label: 'Gastos',            accent: 'orange'  },
   { key: 'ingresos',    label: 'Ingresos',           accent: 'emerald' },
   { key: 'comparativa', label: 'Gastos vs Ingresos', accent: 'blue'    },
-  { key: 'planilla',    label: 'Planilla',            accent: 'blue'    },
+  { key: 'planilla',    label: 'Planilla',            accent: 'indigo'  },
   { key: 'combos',      label: 'Combos y Ventas Masivas', accent: 'violet' },
 ];
+
+// Clases del tab activo por color de acento — coherente con ACCENT de DateRangeFilter.
+const TAB_ACTIVE_CLASS = {
+  orange:  'bg-orange-500 text-white',
+  emerald: 'bg-emerald-600 text-white',
+  blue:    'bg-blue-600 text-white',
+  indigo:  'bg-indigo-600 text-white',
+  violet:  'bg-violet-600 text-white',
+};
 
 const Estadisticas = () => {
   const [tab, setTab] = useState('gastos');
@@ -30,23 +39,25 @@ const Estadisticas = () => {
   const error   = errExp || errPay;
   const currentAccent = TABS.find((t) => t.key === tab)?.accent ?? 'emerald';
 
-  if (error) return <p className="p-8 text-red-500 text-sm">Error: {error}</p>;
+  if (error) return <p className="p-8 text-red-500 dark:text-red-400 text-sm">Error: {error}</p>;
 
   return (
 
     <AuthRoles rolesNames={['Finanzas', 'Administrador']}>
-    <div className="p-8 bg-slate-50 min-h-screen space-y-5">
-      <h1 className="text-3xl font-bold text-slate-800">Estadísticas Financieras</h1>
+    <div className="p-8 bg-slate-50 dark:bg-slate-950 min-h-screen space-y-5">
+      <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100">Estadísticas Financieras</h1>
 
       <DateRangeFilter dateRange={dateRange} setDateRange={setDateRange} accent={currentAccent} />
 
-      <div className="flex bg-white border border-slate-200 rounded-xl overflow-hidden w-fit">
-        {TABS.map(({ key, label }) => (
+      <div className="flex bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden w-fit">
+        {TABS.map(({ key, label, accent }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             className={`px-5 py-2.5 text-sm font-medium transition ${
-              tab === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              tab === key
+                ? TAB_ACTIVE_CLASS[accent]
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             {label}
