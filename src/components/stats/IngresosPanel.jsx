@@ -29,10 +29,10 @@ const IngresosPanel = ({ payments, dateRange, loading }) => {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard loading={loading} icon={<DollarSign size={14} />}   label="Pagado en el período" value={fmtCRC(totalChart)}     sub={`${paymentCount} pago${paymentCount !== 1 ? 's' : ''} cobrado${paymentCount !== 1 ? 's' : ''}`} accent="text-emerald-600"  bg="bg-emerald-50" iconColor="text-emerald-600" />
-        <StatCard loading={loading} icon={<Clock size={14} />}        label="Pendientes"           value={fmtCRC(pendingChart)}   sub={grandTotal > 0 ? `${((pendingChart / grandTotal) * 100).toFixed(0)}% del total` : '—'}   accent="text-amber-500"  bg="bg-amber-50"  iconColor="text-amber-500" />
-        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Cancelados"           value={fmtCRC(cancelledChart)} sub={grandTotal > 0 ? `${((cancelledChart / grandTotal) * 100).toFixed(0)}% del total` : '—'}  accent="text-red-500"    bg="bg-red-50"    iconColor="text-red-500" />
-        <StatCard loading={loading} icon={<DollarSign size={14} />}   label="Total registrado"     value={fmtCRC(grandTotal)}     sub={`${payments.length} pago${payments.length !== 1 ? 's' : ''} en total`} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" />
+        <StatCard loading={loading} icon={<DollarSign size={14} />}   label="Pagado en el período" value={fmtCRC(totalChart)}     sub={`${paymentCount} pago${paymentCount !== 1 ? 's' : ''} cobrado${paymentCount !== 1 ? 's' : ''}`} accent="text-emerald-600"  bg="bg-emerald-50" iconColor="text-emerald-600" info="Solo pagos con estado Pagado — dinero que ya entró. Es la cifra de ingreso real del período." />
+        <StatCard loading={loading} icon={<Clock size={14} />}        label="Pendientes"           value={fmtCRC(pendingChart)}   sub={grandTotal > 0 ? `${((pendingChart / grandTotal) * 100).toFixed(0)}% del total` : '—'}   accent="text-amber-500"  bg="bg-amber-50"  iconColor="text-amber-500" info="Pagos con estado Pendiente. Aún no se han cobrado, así que no cuentan como ingreso real." />
+        <StatCard loading={loading} icon={<TrendingDown size={14} />} label="Cancelados"           value={fmtCRC(cancelledChart)} sub={grandTotal > 0 ? `${((cancelledChart / grandTotal) * 100).toFixed(0)}% del total` : '—'}  accent="text-red-500"    bg="bg-red-50"    iconColor="text-red-500" info="Pagos anulados en el período. No cuentan como ingreso." />
+        <StatCard loading={loading} icon={<DollarSign size={14} />}   label="Total registrado"     value={fmtCRC(grandTotal)}     sub={`${payments.length} pago${payments.length !== 1 ? 's' : ''} en total`} accent="text-slate-800" bg="bg-slate-100" iconColor="text-slate-600" info="Pagado + Pendiente + Cancelado: todos los pagos del período sin importar su estado." />
       </div>
 
       <ChartCard title="Ingresos por día" loading={loading}>

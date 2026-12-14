@@ -113,6 +113,7 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
           accent="text-indigo-600"
           bg="bg-indigo-50"
           iconColor="text-indigo-600"
+          info="Suma del monto bruto de planilla antes de restar deducciones."
         />
         <StatCard
           loading={loading}
@@ -123,6 +124,7 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
           accent="text-red-500"
           bg="bg-red-50"
           iconColor="text-red-500"
+          info="Suma de deducciones aplicadas (CCSS, adelantos, etc.) en el período."
         />
         <StatCard
           loading={loading}
@@ -133,6 +135,7 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
           accent="text-green-600"
           bg="bg-green-50"
           iconColor="text-green-600"
+          info="Total Bruto − Total Deducciones: lo que realmente se le paga al personal."
         />
         <StatCard
           loading={loading}
@@ -143,6 +146,7 @@ const PlanillaPanel = ({ empCosts, dateRange, loading }) => {
           accent="text-slate-700"
           bg="bg-slate-100"
           iconColor="text-slate-500"
+          info="Cantidad de registros de planilla (empCost) en el período, no de empleados distintos."
         />
       </div>
 
