@@ -90,7 +90,9 @@ export const getThisMonth = () => {
     from: new Date(today.getFullYear(), today.getMonth(), 1)
       .toISOString()
       .split('T')[0],
-    to: today.toISOString().split('T')[0],
+    to: new Date(today.getFullYear(), today.getMonth() + 1, 0)
+      .toISOString()
+      .split('T')[0],
   };
 };
 
